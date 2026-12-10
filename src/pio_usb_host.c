@@ -777,12 +777,6 @@ bool pio_usb_host_endpoint_abort_transfer(uint8_t root_idx, uint8_t device_addre
 //--------------------------------------------------------------------+
 // Transaction helper
 //--------------------------------------------------------------------+
-static void __no_inline_not_in_flash_func(end_transaction)(pio_port_t *pp) {
-  pio_sm_set_enabled(pp->pio_usb_rx, pp->sm_rx, false);
-  if ((pp->pio_usb_rx->irq & IRQ_RX_COMP_MASK) == 0) {
-    pio_sm_exec(pp->pio_usb_rx, pp->sm_eop, pio_encode_jmp(pp->offset_eop));
-  }
-}
 
 // Park the edge detector at its EOP wait and clear the RX flags while it is
 // stopped. SM restart does not clear IRQ flags, so a DECODER_TRIGGER left by an
@@ -887,7 +881,7 @@ static int __no_inline_not_in_flash_func(usb_in_transaction)(pio_port_t *pp,
     ep->failed_count = 0; // reset failed count if we got a sound response
   }
 
-  end_transaction(pp);
+  pio_sm_set_enabled(pp->pio_usb_rx, pp->sm_rx, false);
   pp->usb_rx_buffer[0] = 0;
   pp->usb_rx_buffer[1] = 0;
 
@@ -906,7 +900,7 @@ static int __no_inline_not_in_flash_func(usb_out_transaction)(pio_port_t *pp,
   pio_usb_bus_usb_transfer_arm_rx(pp, ep->buffer, ep->encoded_data_len);
 
   pio_usb_bus_wait_handshake(pp);
-  end_transaction(pp);
+  pio_sm_set_enabled(pp->pio_usb_rx, pp->sm_rx, false);
 
   uint8_t const receive_token = pp->usb_rx_buffer[1];
 
@@ -928,7 +922,7 @@ static int __no_inline_not_in_flash_func(usb_out_transaction)(pio_port_t *pp,
     ep->failed_count = 0;// reset failed count if we got a sound response
   }
 
-  end_transaction(pp);
+  pio_sm_set_enabled(pp->pio_usb_rx, pp->sm_rx, false);
   pp->usb_rx_buffer[0] = 0;
   pp->usb_rx_buffer[1] = 0;
 
@@ -949,7 +943,7 @@ static int __no_inline_not_in_flash_func(usb_setup_transaction)(
 
   // Handshake
   const uint8_t handshake = pio_usb_bus_wait_handshake(pp);
-  end_transaction(pp);
+  pio_sm_set_enabled(pp->pio_usb_rx, pp->sm_rx, false);
 
   if (handshake == USB_PID_ACK) {
     ep->actual_len = 8;
